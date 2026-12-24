@@ -13,4 +13,4 @@ then
     return
 end
 
-state.IsWindowHovered = imgui.IsWindowHovered()
+state.IsWindowHovered = imgui.IsWindowHovered(imgui_hovered_flags.AnyWindow)

@@ -134,8 +134,8 @@ export default async function transpile(
 
     const entryFileData: Record<string, string[]> = entryPaths
         .sort((a, b) => +b.includes('.precurse.') - +a.includes('.precurse.'))
+        .filter((p: string) => entryPoints.some((e) => p.includes(`_${e}`)))
         .reduce((obj: Record<string, string[]>, path: string) => {
-            if (!entryPoints.some(e => path.includes(`_${e}`))) return obj;
             if (options.logged) logs.add(`- ${path}`);
             const key = path.split('_')[1].split('.lua')[0];
             const fileData = getAndTrimFile(path);
@@ -159,8 +159,10 @@ export default async function transpile(
 
     if (options.logged)
         logs.add(`Compiling the given entry point files into the plugin:`);
-    entryPaths.forEach((path: string) => {
-        if (entryPoints.some(e => path.includes(`_${e}`))) return;
+
+    const precursedEntryData: Record<string, string[]> = Object.keys(entryFileData).reduce((obj: Record<string, string[]>, k) => {obj[k] = []; return obj}, {})
+
+    entryPaths.filter((p) => !entryPoints.some(e => p.includes(`_${e}`))).forEach((path: string) => {
         if (options.logged) logs.add(`- ${path}`);
         const terms = path.split('.lua')[0].split('.');
         const key = terms.at(-1) as string;
@@ -169,8 +171,16 @@ export default async function transpile(
             ? fileData
             : fileData.split('\n');
 
-        entryFileData[key].push(...insertionInfo);
+        if (terms.includes("precurse")) {
+            precursedEntryData[key].push(...insertionInfo);
+        } else {   
+            entryFileData[key].push(...insertionInfo);
+        }
     });
+
+    Object.entries(precursedEntryData).forEach(([key, data]) => {
+        entryFileData[key].unshift(...data)
+    })
 
     let output: string | string[] = normalFileData.join(
         luaverConfig.lineSeparator,
